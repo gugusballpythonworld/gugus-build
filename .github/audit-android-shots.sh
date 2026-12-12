@@ -6,6 +6,8 @@ PKG=com.gugusreptilecare
 adb install -r -g "$APK" > /dev/null
 # Answer the permission questions up front, so a system box never covers the next screenshots.
 for perm in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS CAMERA READ_MEDIA_IMAGES; do adb shell pm grant $PKG android.permission.$perm 2>/dev/null || true; done
+# The test phone's own home screen can hang on a slow emulator; keep its "isn't responding" box off the screenshots.
+adb shell settings put global hide_error_dialogs 1
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 adb shell cmd uimode night no || true
