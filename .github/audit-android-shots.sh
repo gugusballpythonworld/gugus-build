@@ -8,11 +8,13 @@ adb install -r -g "$APK" > /dev/null
 for perm in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS CAMERA READ_MEDIA_IMAGES; do adb shell pm grant $PKG android.permission.$perm 2>/dev/null || true; done
 # The test phone's own home screen can hang on a slow emulator; keep its "isn't responding" box off the screenshots.
 adb shell settings put global hide_error_dialogs 1
+# On a tablet the home screen also draws the taskbar, and that is what hangs; switch it off (the app is opened directly, so nothing needs it).
+if [ "$DEVICE" = tablet ]; then adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/null 2>&1 || true; fi
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 adb shell cmd uimode night no || true
 # Named by the real shape of the picture: a tablet's natural direction can be sideways.
-snap() { adb exec-out screencap -p > "$OUT/tmp.png"; python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read(24);w,h=struct.unpack('>II',d[16:24]);print('landscape' if w>h else 'portrait')" "$OUT/tmp.png" > "$OUT/shape"; mv "$OUT/tmp.png" "$OUT/$(cat "$OUT/shape")-${1#*-}.png"; rm -f "$OUT/shape"; }
+snap() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true; sleep 1; adb exec-out screencap -p > "$OUT/tmp.png"; python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read(24);w,h=struct.unpack('>II',d[16:24]);print('landscape' if w>h else 'portrait')" "$OUT/tmp.png" > "$OUT/shape"; mv "$OUT/tmp.png" "$OUT/$(cat "$OUT/shape")-${1#*-}.png"; rm -f "$OUT/shape"; }
 
 # Signed out: the sign-in screen.
 adb shell am start -S -n $PKG/.MainActivity > /dev/null; sleep 10; snap "portrait-signin"
