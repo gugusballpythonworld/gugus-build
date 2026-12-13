@@ -1,12 +1,18 @@
-# Builds the Windows app (an unsigned installer for now). The app's code lives in a private repo and is read with a read-only key.
-# Nothing from it is printed: if the build fails only error messages (no source lines) are shown.
+# Builds the native Windows app and publishes it on this repo's Releases page, where the website's
+# "Download for Windows" button and the app's own update check both read it.
+# The app's code lives in a private repo and is read with a read-only key.
+# Nothing from it is printed: if a step fails only error messages (no source lines) are shown.
 name: Windows
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # to publish the release
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -17,6 +23,10 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      VERSION: 2.0.${{ github.run_number }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
     steps:
       - name: Get the app code (read-only key, nothing printed)
         uses: actions/checkout@v4
@@ -28,29 +38,42 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: '24'
-
-      - name: Rust
-        run: rustup toolchain install stable --profile minimal --no-self-update > /dev/null 2>&1 && rustup default stable > /dev/null
+          dotnet-version: '8.0.x'
 
       - name: Build
-        working-directory: app/windows-native
+        working-directory: app/windows-native/GuguReptileCare
         run: |
           set +e
-          npm ci --no-audit --no-fund > "$RUNNER_TEMP/build.log" 2>&1 && npx tauri build --bundles nsis --ci >> "$RUNNER_TEMP/build.log" 2>&1
+          dotnet publish -c Release -r win-x64 --self-contained -p:Version=$VERSION -o "$RUNNER_TEMP/pub" > "$RUNNER_TEMP/build.log" 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
             echo "Build failed. Error messages only:"
-            grep -E "^error(\[E[0-9]+\])?:|^\s+--> |^npm ERR!|failed to|Error " "$RUNNER_TEMP/build.log" | sed -E 's#[A-Za-z]:\\[^ ]*\\windows-native\\#.\\#g' | sort -u | head -40
+            grep -oE "error [A-Z]+[0-9]+: [^[]*" "$RUNNER_TEMP/build.log" | sort -u | head -40
             exit $RC
           fi
-          ls src-tauri/target/release/bundle/nsis/*.exe > /dev/null && echo "Build done"
+          echo "Built $VERSION"
 
-      - name: Keep the installer
-        uses: actions/upload-artifact@v4
-        with:
-          name: gugu-windows
-          path: app/windows-native/src-tauri/target/release/bundle/nsis/*.exe
-          retention-days: 7
+      - name: Package and publish
+        working-directory: app/windows-native/GuguReptileCare
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          REPO="https://github.com/${{ github.repository }}"
+          LOG="$RUNNER_TEMP/pack.log"
+          dotnet tool install -g vpk --version 1.2.161 > "$LOG" 2>&1 || { echo "Could not install the packager"; exit 1; }
+          # The last release is fetched first so this one can include a small download that only has the changes.
+          vpk download github --repoUrl "$REPO" --token "$GH_TOKEN" -o "$RUNNER_TEMP/releases" >> "$LOG" 2>&1
+          vpk pack --packId GuguReptileCare --packVersion "$VERSION" --packDir "$RUNNER_TEMP/pub" \
+            --mainExe GuguReptileCare.exe --packTitle "GuGu's Reptile Care" --packAuthors "GuGu's Ball Python World" \
+            --icon Assets/app.ico -o "$RUNNER_TEMP/releases" >> "$LOG" 2>&1
+          RC=$?
+          if [ $RC -ne 0 ]; then echo "Packaging failed:"; grep -iE "\[(ERR|FTL)\]|error" "$LOG" | sed -E 's#[A-Za-z]:\\[^ ]*\\##g' | head -20; exit $RC; fi
+          vpk upload github --repoUrl "$REPO" --token "$GH_TOKEN" -o "$RUNNER_TEMP/releases" \
+            --publish --tag "windows-$VERSION" --releaseName "GuGu's Reptile Care for Windows $VERSION" >> "$LOG" 2>&1
+          RC=$?
+          if [ $RC -ne 0 ]; then echo "Publishing failed:"; grep -iE "\[(ERR|FTL)\]|error" "$LOG" | head -20; exit $RC; fi
+          echo "Published $VERSION"
+          ls -la "$RUNNER_TEMP/releases" | grep -E "Setup|nupkg" | awk '{print $5, $9}'
