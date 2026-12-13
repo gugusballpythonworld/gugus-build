@@ -42,11 +42,22 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
+      # The packages (the Windows App SDK alone is several hundred MB) and the packager are kept between runs, so only the
+      # first run, or one after the app's package list changes, downloads them.
+      - name: Reuse downloaded packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.nuget/packages
+            ~/.dotnet/tools
+          key: win-nuget-${{ hashFiles('app/windows-native/GuguReptileCare/GuguReptileCare.csproj') }}-vpk-1.2.161
+          restore-keys: win-nuget-
+
       - name: Build
         working-directory: app/windows-native/GuguReptileCare
         run: |
           set +e
-          dotnet publish -c Release -r win-x64 --self-contained -p:Version=$VERSION -o "$RUNNER_TEMP/pub" > "$RUNNER_TEMP/build.log" 2>&1
+          dotnet publish -c Release -r win-x64 --self-contained -p:Version=$VERSION -p:ContinuousIntegrationBuild=true -o "$RUNNER_TEMP/pub" > "$RUNNER_TEMP/build.log" 2>&1
           RC=$?
           if [ $RC -ne 0 ]; then
             echo "Build failed. Error messages only:"
@@ -63,7 +74,8 @@ jobs:
           set +e
           REPO="https://github.com/${{ github.repository }}"
           LOG="$RUNNER_TEMP/pack.log"
-          dotnet tool install -g vpk --version 1.2.161 > "$LOG" 2>&1 || { echo "Could not install the packager"; exit 1; }
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          command -v vpk > /dev/null || dotnet tool install -g vpk --version 1.2.161 > "$LOG" 2>&1 || { echo "Could not install the packager"; exit 1; }
           # The last release is fetched first so this one can include a small download that only has the changes.
           vpk download github --repoUrl "$REPO" --token "$GH_TOKEN" -o "$RUNNER_TEMP/releases" >> "$LOG" 2>&1
           vpk pack --packId GuguReptileCare --packVersion "$VERSION" --packDir "$RUNNER_TEMP/pub" \
