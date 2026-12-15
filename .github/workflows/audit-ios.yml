@@ -114,7 +114,8 @@ jobs:
               args="-demo -tab $tab $extra"
               [ -n "$open" ] && args="$args -open $open"
               xcrun simctl launch "$UDID" com.gugusreptilecare $args > /dev/null
-              sleep 9
+              # The free Mac's simulator can take longer than 9 seconds to get past the loading logo (sideways iPad most of all).
+              sleep 18
               snap "$orient-tab$tab-${open:-main}"
               xcrun simctl terminate "$UDID" com.gugusreptilecare || true
             done
@@ -122,7 +123,7 @@ jobs:
           # Dark mode: the main tabs.
           [ -n "${{ inputs.only }}" ] || xcrun simctl ui "$UDID" appearance dark || true
           for tab in $([ -n "${{ inputs.only }}" ] || echo 0 1 2); do
-            xcrun simctl launch "$UDID" com.gugusreptilecare -demo -tab $tab > /dev/null; sleep 9; snap "dark-tab$tab-main"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
+            xcrun simctl launch "$UDID" com.gugusreptilecare -demo -tab $tab > /dev/null; sleep 18; snap "dark-tab$tab-main"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
           done
           ls "$OUT" | wc -l
       - uses: actions/upload-artifact@v4
