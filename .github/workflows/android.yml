@@ -67,7 +67,7 @@ jobs:
           RC=$?
           if [ $RC -ne 0 ]; then
             echo "Build failed. Error messages only:"
-            grep -E "^e: |error:|FAILURE|What went wrong|Execution failed|Could not resolve" "$RUNNER_TEMP/build.log" | sed -E 's#file://[^ ]*/android-native/#./#' | sort -u | head -40
+            grep -E "^e: |error:|: Error: |FAILURE|What went wrong|Execution failed|Could not resolve" "$RUNNER_TEMP/build.log" | sed -E 's#file://[^ ]*/android-native/#./#; s#/[^ ]*/android-native/#./#' | sort -u | head -40
             exit $RC
           fi
           echo "Build done"
