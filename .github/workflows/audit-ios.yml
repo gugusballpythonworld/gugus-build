@@ -120,10 +120,10 @@ jobs:
               xcrun simctl terminate "$UDID" com.gugusreptilecare || true
             done
           done
-          # Dark mode: the main tabs.
+          # Dark mode: the main tabs. The app keeps its own light/dark choice (it ignores the phone's), so -theme dark sets it for this launch.
           [ -n "${{ inputs.only }}" ] || xcrun simctl ui "$UDID" appearance dark || true
           for tab in $([ -n "${{ inputs.only }}" ] || echo 0 1 2); do
-            xcrun simctl launch "$UDID" com.gugusreptilecare -demo -tab $tab > /dev/null; sleep 18; snap "dark-tab$tab-main"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
+            xcrun simctl launch "$UDID" com.gugusreptilecare -demo -tab $tab -theme dark > /dev/null; sleep 18; snap "dark-tab$tab-main"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
           done
           ls "$OUT" | wc -l
       - uses: actions/upload-artifact@v4
