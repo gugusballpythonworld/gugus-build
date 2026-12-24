@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Opens every page and form of the Android app in sample-data mode, with long names, on one screen size, and saves the top,
+# the middle and the end of each. Used to look for words that are squeezed or cut off.
+SIZE="$1"; APK="$2"
+OUT="$GITHUB_WORKSPACE/shots/$SIZE"; mkdir -p "$OUT"
+PKG=com.gugusreptilecare
+adb install -r -g "$APK" > /dev/null
+for perm in ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION POST_NOTIFICATIONS CAMERA READ_MEDIA_IMAGES; do adb shell pm grant $PKG android.permission.$perm 2>/dev/null || true; done
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put system accelerometer_rotation 0
+adb shell cmd uimode night no || true
+case "$SIZE" in tablet*) adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/null 2>&1 || true;; esac
+R=0
+case "$SIZE" in
+  phone) adb shell wm density 480;;                                    # 360 across
+  phonebigtext) adb shell settings put system font_scale 1.3;;
+  tabletsmall-wide) adb shell wm density 407; R=0;;                     # about 1000 x 630, an 8.7 inch tablet
+  tabletsmall-tall) adb shell wm density 407; R=1;;
+  tablet-wide) R=0;;
+  tablet-tall) R=1;;
+esac
+adb shell settings put system user_rotation $R
+adb shell cmd window user-rotation lock $R || true
+sleep 3
+shot() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true; adb exec-out screencap -p > "$OUT/$1.png"; }
+adb shell am start -S -n $PKG/.MainActivity --ez demo true > /dev/null; sleep 20
+shot warm
+read -r W H < <(python3 -c "import struct,sys;d=open(sys.argv[1],'rb').read(24);print(*struct.unpack('>II',d[16:24]))" "$OUT/warm.png")
+rm -f "$OUT/warm.png"
+X=$((W * 65 / 100)); Y1=$((H * 78 / 100)); Y2=$((H * 22 / 100))
+PAGES="0: 1: 2: 3: 4: 2:feeding 2:growth 2:climate 2:food 2:morph 2:card 2:photos 2:plans 2:wrapped 2:groups 2:share 2:suggest 2:settings 2:account 2:region 2:trash 2:learn 2:profile 2:vet 2:admin 2:people 2:activity 2:vets 2:reminders 2:appearance 2:history 2:about"
+PAGES="$PAGES 2:customers 2:person 2:announce 2:suggestions 2:keeping 2:cleaning 2:keepertype 2:records 2:feedingsettings 2:changelog 2:trade 2:day 2:plan"
+PAGES="$PAGES 1:when-date 1:when-time 2:form-feeding 2:form-weight 2:form-shed 2:form-climate 2:form-treatment 2:form-regurgitation 2:form-transfer 2:form-claim 2:form-deleteaccount 2:form-add 2:form-chore 2:form-care-observation 2:form-care-medication 2:form-care-water_test 2:form-care-deep_clean"
+[ -n "$ONLY" ] && PAGES="$ONLY"
+for spec in $PAGES; do
+  tab="${spec%%:*}"; open="${spec#*:}"; name="${open:-tab$tab}"
+  adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true --ei tab "$tab" ${open:+--es open "$open"} > /dev/null
+  sleep 9
+  shot "$name-1"
+  case "$open" in when-*) continue;; esac
+  for n in 2 3; do
+    adb shell input swipe $X $Y1 $X $Y2 700; sleep 2
+    shot "$name-$n"
+    # Nothing moved: the page ends here.
+    if cmp -s "$OUT/$name-$n.png" "$OUT/$name-$((n-1)).png"; then rm -f "$OUT/$name-$n.png"; break; fi
+  done
+done
+adb logcat -b crash -d > "$OUT/crash.log" 2>&1 || true
+ls "$OUT" | wc -l
