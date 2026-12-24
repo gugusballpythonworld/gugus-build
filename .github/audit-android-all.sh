@@ -10,13 +10,13 @@ adb shell settings put global hide_error_dialogs 1
 adb shell settings put system accelerometer_rotation 0
 adb shell cmd uimode night no || true
 case "$SIZE" in tablet*) adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher > /dev/null 2>&1 || true;; esac
-R=0
+R=0; DARK=""
 case "$SIZE" in
   phone) adb shell wm density 480;;                                    # 360 across
   phonebigtext) adb shell settings put system font_scale 1.3;;
   phoneusual) ;;                                                      # 411 across, most Samsung and Pixel phones
   phonehugetext) adb shell wm density 480; adb shell settings put system font_scale 1.6;; # small phone, very large text
-  phonedark) adb shell cmd uimode night yes;;
+  phonedark) adb shell cmd uimode night yes; DARK="--ez dark true";;
   tabletsmall-wide) adb shell wm density 407; R=0;;                     # about 1000 x 630, an 8.7 inch tablet
   tabletsmall-tall) adb shell wm density 407; R=1;;
   tablet-wide) R=0;;
@@ -35,13 +35,14 @@ PAGES="0: 1: 2: 3: 4: 2:feeding 2:growth 2:climate 2:food 2:morph 2:card 2:photo
 PAGES="$PAGES 2:customers 2:person 2:announce 2:suggestions 2:keeping 2:cleaning 2:keepertype 2:records 2:feedingsettings 2:changelog 2:trade 2:day 2:plan"
 PAGES="$PAGES 3:week 3:br-month 3:br-week 3:br-day"
 PAGES="$PAGES 1:when-date 1:when-time 2:form-feeding 2:form-weight 2:form-shed 2:form-climate 2:form-treatment 2:form-regurgitation 2:form-transfer 2:form-claim 2:form-deleteaccount 2:form-add 2:form-chore 2:form-care-observation 2:form-care-medication 2:form-care-water_test 2:form-care-deep_clean"
+PAGES="$PAGES 2:group 2:group-activity 2:person 2:person-2 2:photo 2:photo-wide 2:reminders-on 2:transfer-waiting 2:trade-collection 2:trade-mine 2:trade-requests 2:trade-friends 2:trade-person 2:wrapped-2 2:wrapped-3 2:wrapped-4 2:wrapped-5 2:wrapped-last 2:wrapped-all 2:wrapped-all-3 2:wrapped-all-last 2:group-end 2:person-end 2:people-end 2:customers-end 2:reminders-on-end 2:trade-end 2:trade-mine-end 2:trade-requests-end 2:trade-person-end 2:announce-end 2:suggestions-end 2:activity-end 2:trash-end 2:vets-end 2:food-end 2:admin-end 2:account-end 2:profile-end 2:changelog-end 2:cleaning-end 2:keeping-end 2:learn-end 2:card-end 2:growth-end 2:climate-end 2:settings-end 1:notices"
 [ -n "$ONLY" ] && PAGES="$ONLY"
 for spec in $PAGES; do
   tab="${spec%%:*}"; open="${spec#*:}"; name="${open:-tab$tab}"
-  adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true --ei tab "$tab" ${open:+--es open "$open"} > /dev/null
+  adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab "$tab" ${open:+--es open "$open"} > /dev/null
   sleep 9
   shot "$name-1"
-  case "$open" in when-*) continue;; esac
+  case "$open" in when-*|*-end|photo|photo-wide) continue;; esac
   for n in 2 3; do
     adb shell input swipe $X $Y1 $X $Y2 700; sleep 2
     shot "$name-$n"
@@ -49,5 +50,6 @@ for spec in $PAGES; do
     if cmp -s "$OUT/$name-$n.png" "$OUT/$name-$((n-1)).png"; then rm -f "$OUT/$name-$n.png"; break; fi
   done
 done
+adb logcat -d -s Engine:E > "$OUT/engine.log" 2>&1 || true
 adb logcat -b crash -d > "$OUT/crash.log" 2>&1 || true
 ls "$OUT" | wc -l
