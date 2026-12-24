@@ -14,6 +14,9 @@ R=0
 case "$SIZE" in
   phone) adb shell wm density 480;;                                    # 360 across
   phonebigtext) adb shell settings put system font_scale 1.3;;
+  phoneusual) ;;                                                      # 411 across, most Samsung and Pixel phones
+  phonehugetext) adb shell wm density 480; adb shell settings put system font_scale 1.6;; # small phone, very large text
+  phonedark) adb shell cmd uimode night yes;;
   tabletsmall-wide) adb shell wm density 407; R=0;;                     # about 1000 x 630, an 8.7 inch tablet
   tabletsmall-tall) adb shell wm density 407; R=1;;
   tablet-wide) R=0;;
