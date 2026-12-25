@@ -91,11 +91,19 @@ jobs:
           for s in location photos camera; do xcrun simctl privacy "$UDID" grant $s com.gugusreptilecare || true; done
           xcrun simctl ui "$UDID" appearance light || true
           OUT="shots/${{ matrix.device }}"; mkdir -p "$OUT"
-          snap() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" > /dev/null 2>&1; }
+          snap() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" > /dev/null 2>&1 || echo "no picture of $1"; }
+          # Opens the app. If the simulator itself has fallen over, says on which page, restarts it and tries once more.
+          LOST=0
+          open_app() {
+            xcrun simctl launch "$UDID" com.gugusreptilecare "$@" > /dev/null 2>&1 && return 0
+            echo "simulator did not open: $*"; LOST=$((LOST+1))
+            xcrun simctl shutdown "$UDID" || true; xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b > /dev/null || true
+            xcrun simctl launch "$UDID" com.gugusreptilecare "$@" > /dev/null 2>&1 || echo "still not open: $*"
+          }
           # Signed out: the sign-in screen.
-          xcrun simctl launch "$UDID" com.gugusreptilecare > /dev/null; sleep 10; snap "portrait-signin"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
+          open_app; sleep 10; snap "portrait-signin"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
           # Warm-up run so later launches are quick.
-          xcrun simctl launch "$UDID" com.gugusreptilecare -demo > /dev/null; sleep 15; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
+          open_app -demo; sleep 15; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
           ORIENTS="portrait"; [ "${{ matrix.device }}" = ipad ] && ORIENTS="portrait landscape"
           # Full-screen apps, not floating windows (iPadOS 26 can open apps as windows).
           xcrun simctl spawn "$UDID" defaults write com.apple.springboard SBChamoisWindowingEnabled -bool false || true
@@ -108,12 +116,12 @@ jobs:
               osascript -e 'tell application "Simulator" to activate' -e 'delay 2' -e 'tell application "System Events" to key code 123 using command down' || echo "rotate failed"
               sleep 5
             fi
-            SPECLIST="0: 1: 2: 3: 4: 2:feeding 2:growth 2:climate 2:food 2:morph 2:card 2:photos 2:plans 2:wrapped 2:groups 2:share 2:suggest 2:settings 2:account 2:region 2:trash 2:learn 2:profile 2:vet 2:vets 2:admin 2:people 2:activity 2:group 2:group-activity 2:person 2:person-2 2:photo 2:photo-wide 2:reminders-on 2:transfer-waiting 2:trade 2:trade-collection 2:trade-mine 2:trade-requests 2:trade-friends 2:trade-person 2:customers 2:wrapped-2 2:wrapped-3 2:wrapped-4 2:wrapped-5 2:wrapped-last 2:wrapped-all 1:notices"; ONLY="${{ inputs.only }}"; [ -n "$ONLY" ] && SPECLIST="$ONLY"
+            SPECLIST="0: 1: 2: 3: 4: 2:feeding 2:growth 2:climate 2:food 2:morph 2:card 2:photos 2:plans 2:wrapped 2:groups 2:share 2:suggest 2:settings 2:account 2:region 2:trash 2:learn 2:profile 2:vet 2:vets 2:admin 2:people 2:activity 2:group 2:group-activity 2:person 2:person-2 2:photo 2:photo-wide 2:reminders-on 2:transfer-waiting 2:trade 2:trade-collection 2:trade-mine 2:trade-requests 2:trade-friends 2:trade-person 2:customers 2:wrapped-2 2:wrapped-3 2:wrapped-4 2:wrapped-5 2:wrapped-last 2:wrapped-all 1:notices 2:form-blue-eyes 2:form-add-home"; ONLY="${{ inputs.only }}"; [ -n "$ONLY" ] && SPECLIST="$ONLY"
             for spec in $SPECLIST; do
               tab="${spec%%:*}"; open="${spec#*:}"
               args="-demo -tab $tab $extra"
               [ -n "$open" ] && args="$args -open $open"
-              xcrun simctl launch "$UDID" com.gugusreptilecare $args > /dev/null
+              open_app $args
               # The free Mac's simulator can take longer than 9 seconds to get past the loading logo (sideways iPad most of all).
               sleep 18
               snap "$orient-tab$tab-${open:-main}"
@@ -123,7 +131,7 @@ jobs:
           # Dark mode: the main tabs. The app keeps its own light/dark choice (it ignores the phone's), so -theme dark sets it for this launch.
           [ -n "${{ inputs.only }}" ] || xcrun simctl ui "$UDID" appearance dark || true
           for tab in $([ -n "${{ inputs.only }}" ] || echo 0 1 2); do
-            xcrun simctl launch "$UDID" com.gugusreptilecare -demo -tab $tab -theme dark > /dev/null; sleep 18; snap "dark-tab$tab-main"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
+            open_app -demo -tab $tab -theme dark; sleep 18; snap "dark-tab$tab-main"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
           done
           # Dark mode and very large text: the pages with the most on them.
           if [ -z "${{ inputs.only }}" ]; then
@@ -133,12 +141,16 @@ jobs:
               if [ "$look" = bigtext ]; then xcrun simctl ui "$UDID" appearance light || true; xcrun simctl ui "$UDID" content_size accessibility-medium || true; fi
               for spec in $MORE; do
                 tab="${spec%%:*}"; open="${spec#*:}"; args="-demo -tab $tab $theme"; [ -n "$open" ] && args="$args -open $open"
-                xcrun simctl launch "$UDID" com.gugusreptilecare $args > /dev/null; sleep 18; snap "$look-tab$tab-${open:-main}"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
+                open_app $args; sleep 18; snap "$look-tab$tab-${open:-main}"; xcrun simctl terminate "$UDID" com.gugusreptilecare || true
               done
             done
           fi
           ls "$OUT" | wc -l
+          # Crash reports: only how many and of what kind, never their text.
+          echo "restarts of the simulator: $LOST"
+          for f in $(find ~/Library/Logs/DiagnosticReports -name "*.ips" 2>/dev/null); do basename "$f" | cut -d- -f1; done | sort | uniq -c
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: audit-${{ matrix.device }}
           path: shots
