@@ -85,6 +85,15 @@ jobs:
       - name: Screenshots
         run: |
           UDID="${{ steps.sim.outputs.udid }}"
+          # A simulator that hangs never answers, and once held the run up until its time was gone: every command to it gets two minutes, starting up six.
+          xcrun() { local t=120; [ "$2" = bootstatus ] && t=360; perl -e 'alarm shift; exec @ARGV' "$t" /usr/bin/xcrun "$@"; }
+          # Crash reports: only how many and of what kind, never their text. Also when the run stops early.
+          LOST=0
+          counts() {
+            echo "restarts of the simulator: $LOST"
+            for f in $(find ~/Library/Logs/DiagnosticReports -name "*.ips" 2>/dev/null); do basename "$f" | cut -d- -f1; done | sort | uniq -c
+          }
+          trap counts EXIT
           APP=$(find ~/Library/Developer/Xcode/DerivedData -path "*Debug-iphonesimulator/GuguReptileCare.app" -maxdepth 6 | head -1)
           xcrun simctl install "$UDID" "$APP"
           # Answer the permission questions up front, so a system box never covers the next screenshots.
@@ -93,10 +102,10 @@ jobs:
           OUT="shots/${{ matrix.device }}"; mkdir -p "$OUT"
           snap() { xcrun simctl io "$UDID" screenshot "$OUT/$1.png" > /dev/null 2>&1 || echo "no picture of $1"; }
           # Opens the app. If the simulator itself has fallen over, says on which page, restarts it and tries once more.
-          LOST=0
           open_app() {
             xcrun simctl launch "$UDID" com.gugusreptilecare "$@" > /dev/null 2>&1 && return 0
             echo "simulator did not open: $*"; LOST=$((LOST+1))
+            [ $LOST -gt 8 ] && { echo "the simulator keeps falling over: stopped"; exit 1; }
             xcrun simctl shutdown "$UDID" || true; xcrun simctl boot "$UDID" || true; xcrun simctl bootstatus "$UDID" -b > /dev/null || true
             xcrun simctl launch "$UDID" com.gugusreptilecare "$@" > /dev/null 2>&1 || echo "still not open: $*"
           }
@@ -146,9 +155,6 @@ jobs:
             done
           fi
           ls "$OUT" | wc -l
-          # Crash reports: only how many and of what kind, never their text.
-          echo "restarts of the simulator: $LOST"
-          for f in $(find ~/Library/Logs/DiagnosticReports -name "*.ips" 2>/dev/null); do basename "$f" | cut -d- -f1; done | sort | uniq -c
       - uses: actions/upload-artifact@v4
         if: always()
         with:
