@@ -125,7 +125,7 @@ jobs:
               osascript -e 'tell application "Simulator" to activate' -e 'delay 2' -e 'tell application "System Events" to key code 123 using command down' || echo "rotate failed"
               sleep 5
             fi
-            SPECLIST="0: 1: 2: 3: 4: 2:feeding 2:growth 2:climate 2:food 2:morph 2:card 2:photos 2:plans 2:wrapped 2:groups 2:share 2:suggest 2:settings 2:account 2:region 2:trash 2:learn 2:profile 2:vet 2:vets 2:admin 2:people 2:activity 2:group 2:group-activity 2:person 2:person-2 2:photo 2:photo-wide 2:reminders-on 2:transfer-waiting 2:trade 2:trade-collection 2:trade-mine 2:trade-requests 2:trade-friends 2:trade-person 2:customers 2:wrapped-2 2:wrapped-3 2:wrapped-4 2:wrapped-5 2:wrapped-last 2:wrapped-all 1:notices 2:form-blue-eyes 2:form-add-home"; ONLY="${{ inputs.only }}"; [ -n "$ONLY" ] && SPECLIST="$ONLY"
+            SPECLIST="0: 1: 2: 3: 4: 2:feeding 2:growth 2:climate 2:food 2:morph 2:card 2:photos 2:plans 2:wrapped 2:groups 2:share 2:suggest 2:settings 2:account 2:region 2:trash 2:learn 2:profile 2:vet 2:vets 2:admin 2:people 2:activity 2:group 2:group-activity 2:person 2:person-2 2:photo 2:photo-wide 2:reminders-on 2:transfer-waiting 2:trade 2:trade-collection 2:trade-mine 2:trade-requests 2:trade-friends 2:trade-person 2:customers 2:wrapped-2 2:wrapped-3 2:wrapped-4 2:wrapped-5 2:wrapped-last 2:wrapped-all 1:notices 2:form-blue-eyes 2:form-add-home 2:card-photo 2:profile-helper"; ONLY="${{ inputs.only }}"; [ -n "$ONLY" ] && SPECLIST="$ONLY"
             for spec in $SPECLIST; do
               tab="${spec%%:*}"; open="${spec#*:}"
               args="-demo -tab $tab $extra"
