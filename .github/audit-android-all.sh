@@ -36,11 +36,26 @@ PAGES="$PAGES 2:customers 2:person 2:announce 2:suggestions 2:keeping 2:cleaning
 PAGES="$PAGES 3:week 3:br-month 3:br-week 3:br-day"
 PAGES="$PAGES 1:when-date 1:when-time 2:form-feeding 2:form-weight 2:form-shed 2:form-climate 2:form-treatment 2:form-regurgitation 2:form-transfer 2:form-claim 2:form-deleteaccount 2:form-add 2:form-chore 2:form-care-observation 2:form-care-medication 2:form-care-water_test 2:form-care-deep_clean 2:form-blue-eyes 2:form-add-home 2:card-photo 2:profile-helper 2:vet-treatment 2:verify-email 2:first-kind 2:first-reptile 2:form-add-stage 2:resting"
 PAGES="$PAGES 2:group 2:group-activity 2:person 2:person-2 2:photo 2:photo-wide 2:reminders-on 2:transfer-waiting 2:trade-collection 2:trade-mine 2:trade-requests 2:trade-friends 2:trade-person 2:wrapped-2 2:wrapped-3 2:wrapped-4 2:wrapped-5 2:wrapped-last 2:wrapped-all 2:wrapped-all-3 2:wrapped-all-last 2:group-end 2:person-end 2:people-end 2:customers-end 2:reminders-on-end 2:trade-end 2:trade-mine-end 2:trade-requests-end 2:trade-person-end 2:announce-end 2:suggestions-end 2:activity-end 2:trash-end 2:vets-end 2:food-end 2:admin-end 2:account-end 2:profile-end 2:changelog-end 2:cleaning-end 2:keeping-end 2:learn-end 2:card-end 2:growth-end 2:climate-end 2:settings-end 1:notices"
+# "+kb": the lowest box to type in on the screen is tapped, to see that the keyboard does not cover it.
+PAGES="$PAGES 2:food-end+kb 2:suggest+kb 2:profile-end+kb 2:groups+kb 2:account+kb 2:account-end+kb 2:vets+kb 2:trade-friends+kb 2:form-feeding+kb 2:form-care-observation+kb 2:form-add+kb"
 [ -n "$ONLY" ] && PAGES="$ONLY"
+adb shell settings put secure show_ime_with_hard_keyboard 1
 for spec in $PAGES; do
+  kb=""; case "$spec" in *+kb) kb=1; spec="${spec%+kb}";; esac
   tab="${spec%%:*}"; open="${spec#*:}"; name="${open:-tab$tab}"
   adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab "$tab" ${open:+--es open "$open"} > /dev/null
   sleep 9
+  if [ -n "$kb" ]; then
+    adb shell uiautomator dump /sdcard/kb.xml > /dev/null 2>&1; adb pull /sdcard/kb.xml "$RUNNER_TEMP/kb.xml" > /dev/null 2>&1
+    spot=$(python3 "$GITHUB_WORKSPACE/.github/lowest-box.py" "$RUNNER_TEMP/kb.xml"); rm -f "$RUNNER_TEMP/kb.xml"; adb shell rm -f /sdcard/kb.xml
+    if [ -z "$spot" ]; then echo "$name: no box to type in"; continue; fi
+    adb exec-out screencap -p > "$OUT/$name-kb-before.png"
+    adb shell input tap $spot; sleep 4
+    # Not shot(): closing system dialogs would close the keyboard too.
+    adb exec-out screencap -p > "$OUT/$name-kb.png"
+    adb shell dumpsys input_method | grep -q "mInputShown=true" && echo "$name: keyboard open" || echo "$name: keyboard NOT open"
+    continue
+  fi
   shot "$name-1"
   case "$open" in when-*|*-end|photo|photo-wide) continue;; esac
   for n in 2 3; do
