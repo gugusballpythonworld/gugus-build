@@ -68,7 +68,7 @@ for spec in $PAGES; do
   # "2:letters": word boxes on the same screen: the app's own low letters along the bottom, and Google's keyboard only when asked for.
   if [ "$open" = letters ]; then
     adb shell wm density 480; sleep 3
-    for form in form-feeding form-weight food signin; do
+    for form in form-feeding form-weight form-note signin; do
       if [ "$form" = signin ]; then adb shell am start -S -n $PKG/.MainActivity > /dev/null; else adb shell am start -S -n $PKG/.MainActivity --ez demo true $DARK --ei tab 2 --es open $form > /dev/null; fi; sleep 10
       python3 "$GITHUB_WORKSPACE/.github/try-letters.py" "$OUT" "$form" "$PKG" || true
     done
