@@ -65,6 +65,15 @@ for spec in $PAGES; do
     P2=$(adb shell pidof $PKG); [ -n "$P1" ] && [ "$P1" = "$P2" ] && echo "reopen: same process, a real test" || echo "reopen: NOT the same process ($P1, $P2), proves nothing"
     continue
   fi
+  # "2:letters": word boxes on the same screen: the app's own low letters along the bottom, and Google's keyboard only when asked for.
+  if [ "$open" = letters ]; then
+    adb shell wm density 480; sleep 3
+    for form in form-feeding form-weight food signin; do
+      if [ "$form" = signin ]; then adb shell am start -S -n $PKG/.MainActivity > /dev/null; else adb shell am start -S -n $PKG/.MainActivity --ez demo true $DARK --ei tab 2 --es open $form > /dev/null; fi; sleep 10
+      python3 "$GITHUB_WORKSPACE/.github/try-letters.py" "$OUT" "$form" "$PKG" || true
+    done
+    adb shell wm density reset; sleep 2; continue
+  fi
   # "2:pad": number boxes on a small tablet held sideways (853 x 533): the app's own number pad beside the box, and no keyboard. Notes keeps the keyboard.
   if [ "$open" = pad ]; then
     adb shell wm density 480; sleep 3
