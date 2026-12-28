@@ -28,7 +28,7 @@ for turn in range(6):
     adb("shell", "input", "swipe", "1280", "1100", "1280", "600", "500"); time.sleep(1)
 if not keys: shot("none"); print(f"letters {form}: NO LETTERS"); sys.exit()
 shot("1-open"); b = spot(held(ns)); top = key(ns, "q")[1]
-print(f"letters {form}: open, Google's keyboard shown: {ime()}, box {b[1]}-{b[3]}, letters from {top}, box in sight: {b[1] < top - 60}")
+print(f"letters {form}: open, Google's keyboard shown: {ime()}, box {b[1]}-{b[3]}, letters from {top}, whole box above the letters: {b[3] <= top}")
 for k in ("a", "t", "e", "Space", "x", "Delete", "w", "Point"): tap(key(ns, k)); time.sleep(.4)
 tap(key(ns, "Numbers and signs")); time.sleep(1); ns = nodes(); shot("2-signs")
 for k in ("7", "%"): tap(key(ns, k)); time.sleep(.4)
