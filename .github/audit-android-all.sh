@@ -54,6 +54,19 @@ for spec in $PAGES; do
     [ -n "$spot" ] && { adb shell input tap $spot; sleep 4; adb exec-out screencap -p > "$OUT/signin-kb.png"; }
     continue
   fi
+  # "2:reopen": a page is left open, then the app is only left for a moment (it stays), then swiped away with its process kept (My Reptiles).
+  if [ "$open" = reopen ]; then
+    adb shell am start -S -n $PKG/.MainActivity --ez demo true --ei tab 2 --es open food > /dev/null; sleep 12; shot "reopen-1-before"
+    P1=$(adb shell pidof $PKG)
+    adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 4; adb shell am start -n $PKG/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER > /dev/null; sleep 4; shot "reopen-2-left-a-moment"
+    adb shell am start -a android.settings.SETTINGS > /dev/null; sleep 4
+    T=$(adb shell am stack list | tr -d '\r' | grep "$PKG/" | grep -oE "taskId=[0-9]+" | head -1 | cut -d= -f2)
+    adb shell am stack remove "$T" > /dev/null 2>&1 || adb shell am task remove "$T" > /dev/null 2>&1; sleep 3
+    echo "reopen: task $T removed, left in the list: $(adb shell am stack list | grep -c "$PKG/"), process before $P1 after swipe $(adb shell pidof $PKG)"
+    adb shell am start -n $PKG/.MainActivity -a android.intent.action.MAIN -c android.intent.category.LAUNCHER > /dev/null; sleep 6; shot "reopen-3-after-swipe"
+    echo "reopen: process now $(adb shell pidof $PKG)"
+    continue
+  fi
   adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab "$tab" ${open:+--es open "$open"} > /dev/null
   sleep 9
   if [ -n "$kb" ]; then
