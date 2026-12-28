@@ -44,6 +44,16 @@ adb shell settings put secure show_ime_with_hard_keyboard 1
 for spec in $PAGES; do
   kb=""; case "$spec" in *+kb) kb=1; spec="${spec%+kb}";; esac
   tab="${spec%%:*}"; open="${spec#*:}"; name="${open:-tab$tab}"
+  # "2:signin": the app as a new person opens it: the opening screen, Sign In, its end, and with the keyboard up.
+  if [ "$open" = signin ]; then
+    adb shell pm clear $PKG > /dev/null; adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+    adb shell am start -S -n $PKG/.MainActivity > /dev/null; for n in 1 2 3; do shot "opening-$n"; done; sleep 12; shot "signin-1"
+    adb shell input swipe $X $Y1 $X $Y2 700; sleep 2; shot "signin-2"
+    adb shell uiautomator dump /sdcard/kb.xml > /dev/null 2>&1; adb pull /sdcard/kb.xml "$RUNNER_TEMP/kb.xml" > /dev/null 2>&1
+    spot=$(python3 "$GITHUB_WORKSPACE/.github/lowest-box.py" "$RUNNER_TEMP/kb.xml" any); rm -f "$RUNNER_TEMP/kb.xml"
+    [ -n "$spot" ] && { adb shell input tap $spot; sleep 4; adb exec-out screencap -p > "$OUT/signin-kb.png"; }
+    continue
+  fi
   adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab "$tab" ${open:+--es open "$open"} > /dev/null
   sleep 9
   if [ -n "$kb" ]; then
