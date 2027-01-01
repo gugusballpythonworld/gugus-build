@@ -19,6 +19,8 @@ case "$SIZE" in
   phonedark) adb shell cmd uimode night yes; DARK="--ez dark true";;
   tabletsmall-wide) adb shell wm density 407; R=0;;                     # about 1000 x 630, an 8.7 inch tablet
   tabletsmall-tall) adb shell wm density 407; R=1;;
+  # The owner's own tablet held sideways: 853 x 533, with the Back, Home and Recents buttons. Run it with api 35: Android 15 places a window of its own differently.
+  tabletbuttons-wide) adb shell wm size 1280x800; adb shell wm density 240; adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true; R=0;;
   tablet-wide) R=0;;
   tablet-tall) R=1;;
 esac
