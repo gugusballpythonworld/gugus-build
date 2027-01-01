@@ -58,11 +58,12 @@ for spec in $PAGES; do
   fi
   # "2:report": someone's page in Trade Cards, then its Report button: the pop-up, and the pop-up with its note being typed.
   if [ "$open" = report ]; then
-    adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab 2 --es open trade-person > /dev/null; sleep 10
-    for n in 1 2 3 4; do
+    adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab 2 --es open trade-person > /dev/null; sleep 20
+    for n in 1 2 3 4 5 6 7; do
       adb shell uiautomator dump /sdcard/kb.xml > /dev/null 2>&1
       spot=$(adb shell cat /sdcard/kb.xml | tr '>' '\n' | grep 'text="Report"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2),int(($2+$4)/2)}')
       [ -n "$spot" ] && break
+      [ $n -lt 4 ] && { sleep 3; continue; }
       adb shell input swipe $X $Y1 $X $Y2 700; sleep 1
     done
     [ -z "$spot" ] && { echo "report: no Report button found"; shot "report-none"; continue; }
