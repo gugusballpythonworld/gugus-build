@@ -84,6 +84,11 @@ for spec in $PAGES; do
     P2=$(adb shell pidof $PKG); [ -n "$P1" ] && [ "$P1" = "$P2" ] && echo "reopen: same process, a real test" || echo "reopen: NOT the same process ($P1, $P2), proves nothing"
     continue
   fi
+  # "2:turn": every page and form is turned with the tablet and turned back, with something typed on it: nothing may be lost.
+  if [ "$open" = turn ]; then
+    python3 "$GITHUB_WORKSPACE/.github/try-turn.py" "$OUT" "$PKG" $TURN || true
+    continue
+  fi
   # "2:letters": word boxes on the same screen: the app's own low letters along the bottom, and Google's keyboard only when asked for.
   if [ "$open" = letters ]; then
     adb shell wm density 480; sleep 3
