@@ -84,6 +84,18 @@ for spec in $PAGES; do
     P2=$(adb shell pidof $PKG); [ -n "$P1" ] && [ "$P1" = "$P2" ] && echo "reopen: same process, a real test" || echo "reopen: NOT the same process ($P1, $P2), proves nothing"
     continue
   fi
+  # "2:testwindow": Admin, then its Test Environment row, which opens the website in a window of its own: its bottom must stay above Back and Home.
+  if [ "$open" = testwindow ]; then
+    adb shell am start -S -n $PKG/.MainActivity --ez demo true $DARK --ei tab 2 --es open admin > /dev/null; sleep 15
+    for n in 1 2 3 4 5; do
+      adb shell uiautomator dump /sdcard/kb.xml > /dev/null 2>&1
+      spot=$(adb shell cat /sdcard/kb.xml | tr '>' '\n' | grep 'text="Test Environment"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2),int(($2+$4)/2)}')
+      [ -n "$spot" ] && break
+      adb shell input swipe $X $Y1 $X $Y2 700; sleep 1
+    done
+    [ -z "$spot" ] && { echo "testwindow: no Test Environment row"; continue; }
+    adb shell input tap $spot; sleep 12; adb exec-out screencap -p > "$OUT/testwindow.png"; continue
+  fi
   # "2:turn": every page and form is turned with the tablet and turned back, with something typed on it: nothing may be lost.
   if [ "$open" = turn ]; then
     python3 "$GITHUB_WORKSPACE/.github/try-turn.py" "$OUT" "$PKG" $TURN || true
