@@ -56,6 +56,22 @@ for spec in $PAGES; do
     [ -n "$spot" ] && { adb shell input tap $spot; sleep 4; adb exec-out screencap -p > "$OUT/signin-kb.png"; }
     continue
   fi
+  # "2:report": someone's page in Trade Cards, then its Report button: the pop-up, and the pop-up with its note being typed.
+  if [ "$open" = report ]; then
+    adb shell am start -S -n $PKG/.MainActivity --ez demo true --ez long true $DARK --ei tab 2 --es open trade-person > /dev/null; sleep 10
+    for n in 1 2 3 4; do
+      adb shell uiautomator dump /sdcard/kb.xml > /dev/null 2>&1
+      spot=$(adb shell cat /sdcard/kb.xml | tr '>' '\n' | grep 'text="Report"' | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9\n' ' ' | awk '{print int(($1+$3)/2),int(($2+$4)/2)}')
+      [ -n "$spot" ] && break
+      adb shell input swipe $X $Y1 $X $Y2 700; sleep 1
+    done
+    [ -z "$spot" ] && { echo "report: no Report button found"; shot "report-none"; continue; }
+    adb shell input tap $spot; sleep 4; adb exec-out screencap -p > "$OUT/report-1.png"
+    adb shell uiautomator dump /sdcard/kb.xml > /dev/null 2>&1; adb pull /sdcard/kb.xml "$RUNNER_TEMP/kb.xml" > /dev/null 2>&1
+    spot=$(python3 "$GITHUB_WORKSPACE/.github/lowest-box.py" "$RUNNER_TEMP/kb.xml" any); rm -f "$RUNNER_TEMP/kb.xml"
+    [ -n "$spot" ] && { adb shell input tap $spot; sleep 4; adb exec-out screencap -p > "$OUT/report-kb.png"; }
+    continue
+  fi
   # "2:reopen": a page is left open, then the app is only left for a moment (it stays), then closed and opened new with its process kept (My Reptiles).
   if [ "$open" = reopen ]; then
     adb shell am start -S -n $PKG/.MainActivity --ez demo true --ei tab 2 --es open food > /dev/null; sleep 12; shot "reopen-1-before"
