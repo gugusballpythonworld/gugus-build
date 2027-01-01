@@ -29,7 +29,7 @@ bad = 0
 for start, other in ((0, 1), (1, 0)):
     side = "wide" if start == 0 else "tall"
     for p in want:
-        if start == 1 and p in PAGES: continue
+        if start == 1 and p in PAGES and not p.startswith('photo'): continue
         turn(start)
         args = ["am", "start", "-S", "-n", f"{pkg}/.MainActivity", "--ez", "demo", "true", "--ei", "tab", "2", "--es", "open", "trade-person" if p == "report" else p]
         sh(*args); time.sleep(12)
@@ -53,10 +53,17 @@ for start, other in ((0, 1), (1, 0)):
         a = nodes(); shot(f"turn-{side}-{p}-1")
         turn(other); b = nodes(); shot(f"turn-{side}-{p}-2")
         turn(start); c = nodes(); shot(f"turn-{side}-{p}-3")
+        gone = ""
+        if p.startswith("photo") and p != "photos":
+            # Turned with the photo open, then the photo closed: the page under it must be there, and survive turning again.
+            turn(other); d = [b for t, k, b in nodes() if t == "Done"]
+            if d: sh("input", "tap", str((d[0][0] + d[0][2]) // 2), str((d[0][1] + d[0][3]) // 2)); time.sleep(4)
+            under = words(nodes()); shot(f"turn-{side}-{p}-4"); turn(start); again = words(nodes()); shot(f"turn-{side}-{p}-5")
+            if not d or not under or not again: gone = "the page under the photo is gone"
         wa, wb, wc = words(a), words(b), words(c)
         lost = sorted(wa - wc)
         ba, bc = [t for t, _ in boxes(a)], [t for t, _ in boxes(c)]
-        says = []
+        says = [gone] if gone else []
         if not wb: says.append("EMPTY when turned")
         if len(lost) > max(2, len(wa) * .25): says.append(f"{len(lost)} of {len(wa)} words gone after turning back")
         if p in FORMS and ba != bc: says.append(f"boxes changed {ba} -> {bc}")
